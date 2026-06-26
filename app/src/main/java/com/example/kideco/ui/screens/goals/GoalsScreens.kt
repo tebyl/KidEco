@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
@@ -70,7 +73,13 @@ fun SavingGoalsScreen(
             }
         )
         if (goals.isEmpty()) {
-            EmptyState("Sin metas aún", "Crea una meta para empezar a ahorrar.")
+            EmptyState(
+                "¿Qué te gustaría conseguir?",
+                "Crea una meta y avanza poco a poco, sin presión.",
+                Modifier.padding(16.dp),
+                actionLabel = "Crear primera meta",
+                onAction = onAddGoal,
+            )
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -176,13 +185,10 @@ fun AddEditSavingGoalScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         AppTopBar(
             title = if (goalId == null) "Nueva meta" else "Editar meta",
-            action = {
-                androidx.compose.material3.IconButton(onClick = onBack) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = null)
-                }
-            }
+            navigationIcon = Icons.AutoMirrored.Filled.ArrowBack,
+            onNavigateBack = onBack,
         )
-        Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nombre") }, modifier = Modifier.fillMaxWidth(), isError = showError && name.isBlank())
             MoneyInputField(value = targetAmount, onValueChange = { targetAmount = it }, label = "Monto objetivo", isError = showError && targetAmount.toDoubleOrNull().let { it == null || it <= 0 })
             OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Nota opcional") }, modifier = Modifier.fillMaxWidth())

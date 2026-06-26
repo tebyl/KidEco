@@ -5,10 +5,10 @@ Aplicación Android educativa y completamente offline para que niños y adolesce
 ## Funciones incluidas
 
 - Dashboard con saldo, resumen mensual, dinero por cobrar y ahorro.
-- CRUD de ingresos, gastos, deudas y metas.
+- CRUD de ingresos, gastos, dinero por cobrar y metas.
 - Aportes a metas con progreso visual.
 - Historial unificado con filtros.
-- Consejos financieros y logros básicos.
+- Sección Aprende con consejos, historias, preguntas, desafíos y medallas.
 - Onboarding con nombre de usuario.
 - Configuración de moneda, modo educativo y borrado seguro de datos.
 - Persistencia local con Room y preferencias con DataStore.
@@ -40,7 +40,7 @@ El APK de depuración se genera en `app/build/outputs/apk/debug/app-debug.apk`.
 - `domain/usecase`: cálculos reactivos del dashboard y del historial.
 - `ui/viewmodel`: ViewModels MVVM con corrutinas y Flow.
 - `ui/navigation`: rutas, navegación inferior y mensajes globales.
-- `ui/screens`: dashboard, movimientos, deudas, metas, historial, consejos, configuración y onboarding.
+- `ui/screens`: dashboard, Mi dinero, por cobrar, metas, historial, Aprende, configuración y onboarding.
 - `ui/components`: tarjetas, campos monetarios, selector de fecha, diálogos y navegación inferior.
 - `ui/theme`: colores y esquemas Material 3 para modo claro y oscuro.
 - `utils`: formato de fechas y monedas.

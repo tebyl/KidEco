@@ -18,6 +18,12 @@ class UserPreferencesRepository(private val context: Context) {
         val CurrencyCode = stringPreferencesKey("currency_code")
         val EducationMode = booleanPreferencesKey("education_mode")
         val OnboardingCompleted = booleanPreferencesKey("onboarding_completed")
+        val AgeRange = stringPreferencesKey("age_range")
+        val Avatar = stringPreferencesKey("avatar")
+        val ProfileColor = stringPreferencesKey("profile_color")
+        val AllowanceType = stringPreferencesKey("allowance_type")
+        val AllowanceFrequency = stringPreferencesKey("allowance_frequency")
+        val DarkMode = booleanPreferencesKey("dark_mode")
     }
 
     val preferences: Flow<UserPreferences> = context.dataStore.data.map { values ->
@@ -25,7 +31,13 @@ class UserPreferencesRepository(private val context: Context) {
             userName = values[Keys.UserName].orEmpty(),
             currencyCode = values[Keys.CurrencyCode] ?: "CLP",
             educationMode = values[Keys.EducationMode] ?: true,
-            onboardingCompleted = values[Keys.OnboardingCompleted] ?: false
+            onboardingCompleted = values[Keys.OnboardingCompleted] ?: false,
+            ageRange = values[Keys.AgeRange].orEmpty(),
+            avatar = values[Keys.Avatar] ?: "🌱",
+            profileColor = values[Keys.ProfileColor] ?: "Violet",
+            allowanceType = values[Keys.AllowanceType] ?: "Mesada",
+            allowanceFrequency = values[Keys.AllowanceFrequency] ?: "Semanal",
+            darkMode = values[Keys.DarkMode] ?: false,
         )
     }
 
@@ -51,6 +63,29 @@ class UserPreferencesRepository(private val context: Context) {
         context.dataStore.edit { values ->
             values[Keys.OnboardingCompleted] = completed
         }
+    }
+
+    suspend fun saveProfile(
+        name: String,
+        ageRange: String,
+        avatar: String,
+        profileColor: String,
+        allowanceType: String,
+        allowanceFrequency: String,
+    ) {
+        context.dataStore.edit { values ->
+            values[Keys.UserName] = name.trim().ifBlank { "Explorador" }
+            values[Keys.AgeRange] = ageRange
+            values[Keys.Avatar] = avatar
+            values[Keys.ProfileColor] = profileColor
+            values[Keys.AllowanceType] = allowanceType
+            values[Keys.AllowanceFrequency] = allowanceFrequency
+            values[Keys.OnboardingCompleted] = true
+        }
+    }
+
+    suspend fun setDarkMode(enabled: Boolean) {
+        context.dataStore.edit { values -> values[Keys.DarkMode] = enabled }
     }
 
     suspend fun reset() {

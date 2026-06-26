@@ -10,10 +10,12 @@ import com.example.kideco.data.local.entity.IncomeEntity
 import com.example.kideco.data.local.entity.SavingGoalEntity
 import com.example.kideco.data.preferences.UserPreferencesRepository
 import com.example.kideco.data.repository.KidEcoRepository
+import com.example.kideco.data.repository.DebtRepository
 import com.example.kideco.domain.model.AchievementUiModel
 import com.example.kideco.domain.model.DashboardSummary
 import com.example.kideco.domain.model.GoalWithProgress
 import com.example.kideco.domain.model.HistoryEntry
+import com.example.kideco.domain.model.OnboardingProfile
 import com.example.kideco.domain.model.UserPreferences
 import com.example.kideco.domain.usecase.ObserveDashboardSummaryUseCase
 import com.example.kideco.domain.usecase.ObserveHistoryEntriesUseCase
@@ -39,7 +41,7 @@ class KidEcoViewModelFactory(
             modelClass.isAssignableFrom(GoalsViewModel::class.java) -> GoalsViewModel(repository) as T
             modelClass.isAssignableFrom(HistoryViewModel::class.java) -> HistoryViewModel(repository) as T
             modelClass.isAssignableFrom(SettingsViewModel::class.java) -> SettingsViewModel(repository, preferencesRepository) as T
-            modelClass.isAssignableFrom(OnboardingViewModel::class.java) -> OnboardingViewModel(preferencesRepository) as T
+            modelClass.isAssignableFrom(OnboardingViewModel::class.java) -> OnboardingViewModel(repository, preferencesRepository) as T
             modelClass.isAssignableFrom(TipsViewModel::class.java) -> TipsViewModel(preferencesRepository) as T
             else -> throw IllegalArgumentException("Unknown ViewModel class ${modelClass.name}")
         }
@@ -76,6 +78,14 @@ class DashboardViewModel(
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val recentEntries: StateFlow<List<HistoryEntry>> = ObserveHistoryEntriesUseCase()(
+        repository.incomes,
+        repository.expenses,
+        repository.debts,
+        repository.goalContributions
+    ).combine(repository.savingGoals) { entries, _ -> entries.take(4) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 }
 
 class IncomeViewModel(private val repository: KidEcoRepository) : ViewModel() {
@@ -98,17 +108,50 @@ class ExpenseViewModel(private val repository: KidEcoRepository) : ViewModel() {
     fun delete(expense: ExpenseEntity) = viewModelScope.launch { repository.deleteExpense(expense) }
 }
 
-class DebtViewModel(private val repository: KidEcoRepository) : ViewModel() {
-    val debts = repository.debts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+data class DebtUiState(
+    val pending: List<DebtEntity> = emptyList(),
+    val paid: List<DebtEntity> = emptyList(),
+    val isSaving: Boolean = false,
+)
+
+class DebtViewModel(private val repository: DebtRepository) : ViewModel() {
+    private val saving = MutableStateFlow(false)
+
+    val uiState: StateFlow<DebtUiState> = combine(
+        repository.pendingDebts,
+        repository.paidDebts,
+        saving,
+    ) { pending, paid, isSaving ->
+        DebtUiState(pending = pending, paid = paid, isSaving = isSaving)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DebtUiState())
 
     fun debtById(id: Long): Flow<DebtEntity?> = repository.debtById(id)
 
-    fun save(debt: DebtEntity) = viewModelScope.launch { repository.saveDebt(debt) }
+    fun save(debt: DebtEntity, onSaved: () -> Unit) {
+        if (saving.value) return
+        saving.value = true
+        viewModelScope.launch {
+            try {
+                repository.saveDebt(debt)
+                onSaved()
+            } finally {
+                saving.value = false
+            }
+        }
+    }
 
     fun delete(debt: DebtEntity) = viewModelScope.launch { repository.deleteDebt(debt) }
 
-    fun markPaid(debt: DebtEntity) = viewModelScope.launch {
-        repository.saveDebt(debt.copy(isPaid = true, paidAt = System.currentTimeMillis()))
+    fun markPaid(debt: DebtEntity) {
+        if (saving.value) return
+        saving.value = true
+        viewModelScope.launch {
+            try {
+                repository.markDebtPaid(debt)
+            } finally {
+                saving.value = false
+            }
+        }
     }
 }
 
@@ -151,6 +194,10 @@ class SettingsViewModel(
 
     fun updateEducationMode(enabled: Boolean) = viewModelScope.launch { preferencesRepository.setEducationMode(enabled) }
 
+    fun updateDarkMode(enabled: Boolean) = viewModelScope.launch { preferencesRepository.setDarkMode(enabled) }
+
+    fun repeatOnboarding() = viewModelScope.launch { preferencesRepository.setOnboardingCompleted(false) }
+
     fun completeOnboarding(name: String) = viewModelScope.launch {
         preferencesRepository.setUserName(name)
         preferencesRepository.setOnboardingCompleted(true)
@@ -162,10 +209,40 @@ class SettingsViewModel(
     }
 }
 
-class OnboardingViewModel(private val preferencesRepository: UserPreferencesRepository) : ViewModel() {
-    fun saveName(name: String) = viewModelScope.launch {
-        preferencesRepository.setUserName(name)
-        preferencesRepository.setOnboardingCompleted(true)
+class OnboardingViewModel(
+    private val repository: KidEcoRepository,
+    private val preferencesRepository: UserPreferencesRepository,
+) : ViewModel() {
+    fun complete(profile: OnboardingProfile) = viewModelScope.launch {
+        preferencesRepository.saveProfile(
+            name = profile.name,
+            ageRange = profile.ageRange,
+            avatar = profile.avatar,
+            profileColor = profile.profileColor,
+            allowanceType = profile.allowanceType,
+            allowanceFrequency = profile.allowanceFrequency,
+        )
+        profile.initialBalance?.takeIf { it > 0 }?.let { amount ->
+            repository.saveIncome(
+                IncomeEntity(
+                    amount = amount,
+                    title = "Saldo inicial",
+                    category = "Otro",
+                    date = System.currentTimeMillis(),
+                    note = "Agregado durante la bienvenida",
+                )
+            )
+        }
+        val goalAmount = profile.firstGoalAmount
+        if (profile.firstGoalName.isNotBlank() && goalAmount != null && goalAmount > 0) {
+            repository.saveSavingGoal(
+                SavingGoalEntity(
+                    name = profile.firstGoalName.trim(),
+                    targetAmount = goalAmount,
+                    currentAmount = 0.0,
+                )
+            )
+        }
     }
 }
 

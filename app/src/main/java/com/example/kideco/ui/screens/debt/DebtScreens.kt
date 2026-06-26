@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
@@ -53,16 +56,19 @@ fun DebtListScreen(
     viewModel: DebtViewModel,
     onAddDebt: () -> Unit,
     onEditDebt: (Long) -> Unit,
+    onBack: () -> Unit,
 ) {
-    val debts by viewModel.debts.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showPaid by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<DebtEntity?>(null) }
 
-    val filtered = debts.filter { it.isPaid == showPaid }
+    val filtered = if (showPaid) uiState.paid else uiState.pending
 
     Column(modifier = Modifier.fillMaxSize()) {
         AppTopBar(
-            title = "Deudas",
+            title = "Por cobrar",
+            navigationIcon = Icons.AutoMirrored.Filled.ArrowBack,
+            onNavigateBack = onBack,
             action = {
                 IconButton(onClick = onAddDebt) { Icon(Icons.Default.Add, contentDescription = null) }
             }
@@ -73,15 +79,18 @@ fun DebtListScreen(
         }
         if (filtered.isEmpty()) {
             EmptyState(
-                title = if (showPaid) "Sin deudas pagadas" else "Sin deudas pendientes",
-                message = "Aquí verás promesas de pago y préstamos anotados."
+                title = if (showPaid) "Aún no hay pagos recibidos" else "No tienes nada por cobrar",
+                message = if (showPaid) "Cuando recibas un pago, aparecerá aquí." else "Anota una promesa de pago o un préstamo pendiente.",
+                modifier = Modifier.padding(16.dp),
+                actionLabel = if (showPaid) null else "Agregar pendiente",
+                onAction = if (showPaid) null else onAddDebt,
             )
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(filtered) { debt ->
+                items(filtered, key = { debt -> debt.id }) { debt ->
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -101,7 +110,10 @@ fun DebtListScreen(
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (!debt.isPaid) {
-                                    OutlinedButton(onClick = { viewModel.markPaid(debt) }) {
+                                    OutlinedButton(
+                                        onClick = { viewModel.markPaid(debt) },
+                                        enabled = !uiState.isSaving,
+                                    ) {
                                         Icon(Icons.Default.CheckCircle, contentDescription = null)
                                         Text("Marcar pagada")
                                     }
@@ -124,8 +136,8 @@ fun DebtListScreen(
 
     deleteTarget?.let { target ->
         ConfirmDeleteDialog(
-            title = "Eliminar deuda",
-            message = "¿Quieres eliminar esta deuda?",
+            title = "Eliminar pendiente",
+            message = "¿Quieres eliminar este registro?",
             onConfirm = {
                 viewModel.delete(target)
                 deleteTarget = null
@@ -143,12 +155,14 @@ fun AddEditDebtScreen(
     onBack: () -> Unit,
 ) {
     val existingDebt by viewModel.debtById(debtId ?: -1).collectAsStateWithLifecycle(initialValue = null)
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var personName by rememberSaveable { mutableStateOf("") }
     var amount by rememberSaveable { mutableStateOf("") }
     var reason by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
     var date by rememberSaveable { mutableStateOf(System.currentTimeMillis()) }
     var showError by remember { mutableStateOf(false) }
+    val isExistingDebtReady = debtId == null || existingDebt != null
 
     LaunchedEffect(existingDebt) {
         existingDebt?.let {
@@ -162,10 +176,11 @@ fun AddEditDebtScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         AppTopBar(
-            title = if (debtId == null) "Nueva deuda" else "Editar deuda",
-            action = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = null) } }
+            title = if (debtId == null) "Nuevo pendiente" else "Editar pendiente",
+            navigationIcon = Icons.AutoMirrored.Filled.ArrowBack,
+            onNavigateBack = onBack,
         )
-        Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(value = personName, onValueChange = { personName = it }, label = { Text("Persona") }, modifier = Modifier.fillMaxWidth(), isError = showError && personName.isBlank())
             OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text("Motivo") }, modifier = Modifier.fillMaxWidth(), isError = showError && reason.isBlank())
             MoneyInputField(value = amount, onValueChange = { amount = it }, label = "Monto", isError = showError && amount.toDoubleOrNull().let { it == null || it <= 0 })
@@ -187,14 +202,21 @@ fun AddEditDebtScreen(
                                 isPaid = existingDebt?.isPaid ?: false,
                                 paidAt = existingDebt?.paidAt,
                                 note = note.takeIf { it.isNotBlank() }
-                            )
+                            ),
+                            onSaved = onSaved,
                         )
-                        onSaved()
                     }
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !uiState.isSaving && isExistingDebtReady,
             ) {
-                Text("Guardar")
+                Text(
+                    when {
+                        uiState.isSaving -> "Guardando…"
+                        !isExistingDebtReady -> "Cargando…"
+                        else -> "Guardar"
+                    }
+                )
             }
             if (showError) Text("Revisa los campos requeridos.", color = MaterialTheme.colorScheme.error)
         }

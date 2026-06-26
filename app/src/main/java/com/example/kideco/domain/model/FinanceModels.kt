@@ -34,14 +34,14 @@ enum class HistoryFilter(val label: String) {
     All("Todo"),
     Incomes("Ingresos"),
     Expenses("Gastos"),
-    Debts("Deudas"),
+    Debts("Por cobrar"),
     Goals("Metas")
 }
 
 enum class MovementKind(val label: String) {
     Income("Ingreso"),
     Expense("Gasto"),
-    DebtPaid("Deuda pagada"),
+    DebtPaid("Pago recibido"),
     GoalContribution("Aporte a meta")
 }
 

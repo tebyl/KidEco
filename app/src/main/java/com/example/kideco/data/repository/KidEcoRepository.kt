@@ -12,6 +12,7 @@ import com.example.kideco.data.local.entity.IncomeEntity
 import com.example.kideco.data.local.entity.SavingGoalEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import android.util.Log
 
 class KidEcoRepository(
     private val incomeDao: IncomeDao,
@@ -19,16 +20,18 @@ class KidEcoRepository(
     private val debtDao: DebtDao,
     private val savingGoalDao: SavingGoalDao,
     private val goalContributionDao: GoalContributionDao
-) {
+) : DebtRepository {
     val incomes: Flow<List<IncomeEntity>> = incomeDao.observeAll()
     val expenses: Flow<List<ExpenseEntity>> = expenseDao.observeAll()
     val debts: Flow<List<DebtEntity>> = debtDao.observeAll()
+    override val pendingDebts: Flow<List<DebtEntity>> = debtDao.observePending()
+    override val paidDebts: Flow<List<DebtEntity>> = debtDao.observePaid()
     val savingGoals: Flow<List<SavingGoalEntity>> = savingGoalDao.observeAll()
     val goalContributions: Flow<List<GoalContributionEntity>> = goalContributionDao.observeAll()
 
     fun incomeById(id: Long): Flow<IncomeEntity?> = incomeDao.observeById(id)
     fun expenseById(id: Long): Flow<ExpenseEntity?> = expenseDao.observeById(id)
-    fun debtById(id: Long): Flow<DebtEntity?> = debtDao.observeById(id)
+    override fun debtById(id: Long): Flow<DebtEntity?> = debtDao.observeById(id)
     fun savingGoalById(id: Long): Flow<SavingGoalEntity?> = savingGoalDao.observeById(id)
     fun goalContributionsByGoalId(goalId: Long): Flow<List<GoalContributionEntity>> = goalContributionDao.observeByGoalId(goalId)
 
@@ -52,15 +55,32 @@ class KidEcoRepository(
 
     suspend fun deleteExpense(expense: ExpenseEntity) = expenseDao.delete(expense)
 
-    suspend fun saveDebt(debt: DebtEntity) {
+    override suspend fun saveDebt(debt: DebtEntity) {
         if (debt.id == 0L) {
-            debtDao.insert(debt)
+            val newId = debtDao.insert(debt)
+            Log.d("KidEcoDebt", "Inserted debt id=$newId")
         } else {
-            debtDao.update(debt)
+            check(debtDao.update(debt) == 1) { "Debt update failed for id=${debt.id}" }
+            Log.d("KidEcoDebt", "Updated debt id=${debt.id}")
         }
     }
 
-    suspend fun deleteDebt(debt: DebtEntity) = debtDao.delete(debt)
+    override suspend fun markDebtPaid(debt: DebtEntity) {
+        require(debt.id != 0L) { "A persisted debt is required" }
+        val updated = debt.copy(isPaid = true, paidAt = System.currentTimeMillis())
+        check(debtDao.update(updated) == 1) { "Debt payment update failed for id=${debt.id}" }
+        Log.d("KidEcoDebt", "Marked paid debt id=${debt.id}")
+    }
+
+    override suspend fun deleteDebt(debt: DebtEntity) = debtDao.delete(debt)
+
+    suspend fun cleanupExactDebtDuplicates(): Int {
+        val before = debtDao.count()
+        val removed = debtDao.deleteExactDuplicates()
+        val after = debtDao.count()
+        Log.d("KidEcoDebt", "Duplicate audit before=$before removed=$removed after=$after rows=${debtDao.getAllOnce().map { it.id }}")
+        return removed
+    }
 
     suspend fun saveSavingGoal(goal: SavingGoalEntity) {
         if (goal.id == 0L) {

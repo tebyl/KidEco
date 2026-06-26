@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -32,7 +35,7 @@ import com.example.kideco.utils.DateUtils
 import java.util.Locale
 
 @Composable
-fun HistoryScreen(viewModel: HistoryViewModel) {
+fun HistoryScreen(viewModel: HistoryViewModel, onBack: () -> Unit) {
     val entries by viewModel.entries.collectAsStateWithLifecycle()
     var filter by remember { mutableStateOf(HistoryFilter.All) }
 
@@ -45,10 +48,17 @@ fun HistoryScreen(viewModel: HistoryViewModel) {
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        AppTopBar(title = "Historial")
-        Row(modifier = Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HistoryFilter.entries.forEach { item ->
-                FilterChip(selected = filter == item, onClick = { filter = item }, label = { Text(item.label) })
+        AppTopBar(
+            title = "Historial",
+            navigationIcon = Icons.AutoMirrored.Filled.ArrowBack,
+            onNavigateBack = onBack,
+        )
+        LazyRow(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(HistoryFilter.entries) { item ->
+                FilterChip(selected = filter == item, onClick = { filter = item }, label = { Text(item.label, maxLines = 1) })
             }
         }
         if (filtered.isEmpty()) {

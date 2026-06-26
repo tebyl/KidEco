@@ -6,11 +6,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
@@ -61,15 +65,20 @@ fun ExpenseListScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         AppTopBar(
             title = "Gastos",
+            navigationIcon = Icons.AutoMirrored.Filled.ArrowBack,
+            onNavigateBack = onBack,
             action = {
-                Row {
-                    IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = null) }
-                    IconButton(onClick = onAddExpense) { Icon(Icons.Default.Add, contentDescription = null) }
-                }
+                IconButton(onClick = onAddExpense) { Icon(Icons.Default.Add, contentDescription = "Agregar gasto") }
             }
         )
         if (expenses.isEmpty()) {
-            EmptyState("Sin gastos aún", "Anota tus compras para aprender en qué se va tu dinero.")
+            EmptyState(
+                "Todavía no hay gastos",
+                "Cuando compres algo, anótalo aquí y mantén tu saldo al día.",
+                Modifier.padding(16.dp),
+                actionLabel = "Agregar gasto",
+                onAction = onAddExpense,
+            )
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -150,24 +159,19 @@ fun AddEditExpenseScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         AppTopBar(
             title = if (expenseId == null) "Nuevo gasto" else "Editar gasto",
-            action = {
-                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = null) }
-            }
+            navigationIcon = Icons.AutoMirrored.Filled.ArrowBack,
+            onNavigateBack = onBack,
         )
         Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Título") }, modifier = Modifier.fillMaxWidth(), isError = showError && title.isBlank())
             MoneyInputField(value = amount, onValueChange = { amount = it }, label = "Monto", isError = showError && amount.toDoubleOrNull().let { it == null || it <= 0 })
             Text("Categoría", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                ExpenseCategory.entries.take(3).forEach { item ->
-                    CategoryChip(label = item.label, selected = category == item.label, onClick = { category = item.label })
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                ExpenseCategory.entries.drop(3).forEach { item ->
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                ExpenseCategory.entries.forEach { item ->
                     CategoryChip(label = item.label, selected = category == item.label, onClick = { category = item.label })
                 }
             }

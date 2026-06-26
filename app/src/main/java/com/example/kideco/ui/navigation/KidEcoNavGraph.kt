@@ -4,10 +4,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -84,10 +83,9 @@ data class BottomNavItem(
 
 private val bottomNavItems = listOf(
     BottomNavItem(Routes.Dashboard, "Inicio", Icons.Default.Home),
-    BottomNavItem(Routes.Movements, "Movimientos", Icons.Default.AccountBalanceWallet),
-    BottomNavItem(Routes.Debts, "Deudas", Icons.Default.DirectionsRun),
+    BottomNavItem(Routes.Movements, "Mi dinero", Icons.Default.AccountBalanceWallet),
     BottomNavItem(Routes.Goals, "Metas", Icons.Default.EmojiEvents),
-    BottomNavItem(Routes.Tips, "Consejos", Icons.Default.Lightbulb),
+    BottomNavItem(Routes.Tips, "Aprende", Icons.Default.School),
 )
 
 @Composable
@@ -107,7 +105,7 @@ fun KidEcoApp(container: AppContainer = LocalAppContainer.current) {
 
     if (!settings.onboardingCompleted || settings.userName.isBlank()) {
         OnboardingScreen(
-            onContinue = { name -> onboardingViewModel.saveName(name) },
+            onComplete = onboardingViewModel::complete,
         )
         return
     }
@@ -155,6 +153,7 @@ fun KidEcoApp(container: AppContainer = LocalAppContainer.current) {
                 MovementsScreen(
                     onOpenIncomes = { navController.navigate(Routes.IncomeList) },
                     onOpenExpenses = { navController.navigate(Routes.ExpenseList) },
+                    onOpenDebts = { navController.navigate(Routes.Debts) },
                     onOpenHistory = { navController.navigate(Routes.History) },
                 )
             }
@@ -163,6 +162,7 @@ fun KidEcoApp(container: AppContainer = LocalAppContainer.current) {
                     viewModel = debtViewModel,
                     onAddDebt = { navController.navigate(Routes.DebtForm) },
                     onEditDebt = { debtId -> navController.navigate("${Routes.DebtForm}/$debtId") },
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable(Routes.Goals) {
@@ -176,10 +176,10 @@ fun KidEcoApp(container: AppContainer = LocalAppContainer.current) {
                 TipsScreen(viewModel = tipsViewModel)
             }
             composable(Routes.History) {
-                HistoryScreen(viewModel = historyViewModel)
+                HistoryScreen(viewModel = historyViewModel, onBack = { navController.popBackStack() })
             }
             composable(Routes.Settings) {
-                SettingsScreen(viewModel = settingsViewModel)
+                SettingsScreen(viewModel = settingsViewModel, onBack = { navController.popBackStack() })
             }
             composable(Routes.IncomeList) {
                 IncomeListScreen(
@@ -247,7 +247,7 @@ fun KidEcoApp(container: AppContainer = LocalAppContainer.current) {
                     debtId = null,
                     onSaved = {
                         navController.popBackStack()
-                        showMessage("Deuda agregada")
+                        showMessage("Pendiente agregado")
                     },
                     onBack = { navController.popBackStack() },
                 )
@@ -258,7 +258,7 @@ fun KidEcoApp(container: AppContainer = LocalAppContainer.current) {
                     debtId = backStackEntry.arguments?.getString("debtId")?.toLongOrNull(),
                     onSaved = {
                         navController.popBackStack()
-                        showMessage("Deuda actualizada")
+                        showMessage("Pendiente actualizado")
                     },
                     onBack = { navController.popBackStack() },
                 )

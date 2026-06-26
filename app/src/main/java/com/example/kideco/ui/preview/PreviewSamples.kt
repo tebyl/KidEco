@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.kideco.ui.components.MoneyCard
+import com.example.kideco.ui.components.EmptyState
 import com.example.kideco.ui.components.ProgressGoalCard
 import com.example.kideco.ui.theme.KidEcoTheme
 
@@ -35,5 +36,33 @@ fun GoalCardPreview() {
             )
             Text("Ejemplo de preview", style = MaterialTheme.typography.bodyMedium)
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun EmptyStatePreview() {
+    KidEcoTheme {
+        EmptyState(
+            title = "Tu primera meta te espera",
+            message = "Elige algo que te motive y avanza poco a poco.",
+            actionLabel = "Crear meta",
+            onAction = {},
+            modifier = Modifier.padding(16.dp),
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun CompletedGoalPreview() {
+    KidEcoTheme {
+        ProgressGoalCard(
+            title = "Audífonos",
+            progress = 100,
+            current = "\$35.000",
+            target = "\$35.000",
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+        )
     }
 }

@@ -6,11 +6,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -63,15 +67,20 @@ fun IncomeListScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         AppTopBar(
             title = "Ingresos",
+            navigationIcon = Icons.AutoMirrored.Filled.ArrowBack,
+            onNavigateBack = onBack,
             action = {
-                Row {
-                    IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = null) }
-                    IconButton(onClick = onAddIncome) { Icon(Icons.Default.Add, contentDescription = null) }
-                }
+                IconButton(onClick = onAddIncome) { Icon(Icons.Default.Add, contentDescription = "Agregar ingreso") }
             }
         )
         if (incomes.isEmpty()) {
-            EmptyState("Sin ingresos aún", "Agrega tu primera mesada, regalo o premio.")
+            EmptyState(
+                "Tu primer ingreso te espera",
+                "Registra una mesada, regalo o premio para comenzar.",
+                Modifier.padding(16.dp),
+                actionLabel = "Agregar ingreso",
+                onAction = onAddIncome,
+            )
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -152,24 +161,19 @@ fun AddEditIncomeScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         AppTopBar(
             title = if (incomeId == null) "Nuevo ingreso" else "Editar ingreso",
-            action = {
-                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = null) }
-            }
+            navigationIcon = Icons.AutoMirrored.Filled.ArrowBack,
+            onNavigateBack = onBack,
         )
         Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Título") }, modifier = Modifier.fillMaxWidth(), isError = showError && title.isBlank())
             MoneyInputField(value = amount, onValueChange = { amount = it }, label = "Monto", isError = showError && amount.toDoubleOrNull().let { it == null || it <= 0 })
             Text("Categoría", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                IncomeCategory.entries.take(3).forEach { item ->
-                    CategoryChip(label = item.label, selected = category == item.label, onClick = { category = item.label })
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                IncomeCategory.entries.drop(3).forEach { item ->
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                IncomeCategory.entries.forEach { item ->
                     CategoryChip(label = item.label, selected = category == item.label, onClick = { category = item.label })
                 }
             }

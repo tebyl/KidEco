@@ -3,7 +3,7 @@ package com.example.kideco.domain.model
 enum class HistoryType(val label: String) {
     Income("Ingreso"),
     Expense("Gasto"),
-    DebtPaid("Deuda pagada"),
+    DebtPaid("Pago recibido"),
     GoalContribution("Aporte a meta")
 }
 
